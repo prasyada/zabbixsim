@@ -1,0 +1,1527 @@
+version: "3.9"
+
+# ============================================================
+#  Cisco Switch SNMP + NetFlow + Syslog Simulator
+#  + Zabbix 7.x Monitoring Stack
+#
+#  Three simulated Cisco switches:
+#    Switch 1 → Catalyst 3850-48P  (SNMP: 1161, NetFlow: 2055, Syslog: 514)
+#    Switch 2 → Catalyst 2960X-48P (SNMP: 1162, NetFlow: 2056, Syslog: 515)
+#    Switch 3 → Catalyst 4500X-16  (SNMP: 1163, NetFlow: 2057, Syslog: 516)
+#
+#  Collector targets (configure to point to your collector):
+#    COLLECTOR_HOST  default: host.docker.internal  (your local machine)
+#    NETFLOW_PORT    default: 2055
+#    SYSLOG_PORT     default: 514
+#
+#  Zabbix Stack (all on snmp-net — can poll simulators directly):
+#    zabbix-db        → PostgreSQL 16         (172.28.0.40)
+#    zabbix-server    → Zabbix Server 7.2     (172.28.0.41, SNMP trap: 162/udp)
+#    zabbix-web       → Nginx/PHP frontend    (172.28.0.42, HTTP: 8080)
+#    zabbix-agent     → Zabbix Agent 2        (172.28.0.43)
+#
+#  Zabbix UI Login:  http://localhost:8080   (Admin / zabbix)
+#
+#  Simulated device SNMP endpoints visible to Zabbix:
+#    cisco-switch-1   172.28.0.10:161  community=public
+#    cisco-switch-2   172.28.0.11:161  community=public
+#    cisco-switch-3   172.28.0.12:161  community=public
+#    cisco-firewall-1 172.28.0.19:161  community=public
+#    cisco-firewall-2 172.28.0.20:161  community=public
+#    cisco-router-1   172.28.0.25:161  community=public
+#    cisco-router-2   172.28.0.26:161  community=public
+#    juniper-switch-1 172.28.0.31:161  community=public  (EX4300-48P)
+#    juniper-switch-2 172.28.0.32:161  community=public  (EX4300-24T)
+#    fortigate-1      172.28.0.37:161  community=public  (FGT-100F)
+#    fortigate-2      172.28.0.38:161  community=public  (FGT-200F)
+#    paloalto-1       172.28.0.48:161  community=public  (PA-3220)
+#    paloalto-2       172.28.0.49:161  community=public  (PA-3260)
+# ============================================================
+
+networks:
+  snmp-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  zabbix-db-data:
+    driver: local
+  zabbix-server-alertscripts:
+    driver: local
+  zabbix-server-externalscripts:
+    driver: local
+  zabbix-snmptraps:
+    driver: local
+
+# ────────────────────────────────────────────────────────────
+#  Shared build definition (YAML anchor)
+# ────────────────────────────────────────────────────────────
+x-snmpsim-common: &snmpsim-common
+  restart: unless-stopped
+  user: "0:0"
+  environment:
+    REGENERATE_DATA: "false"
+    LOG_LEVEL: "info"
+    SNMPSIM_ALLOW_ROOT: "true"
+  networks:
+    - snmp-net
+
+# ────────────────────────────────────────────────────────────
+#  Services
+# ────────────────────────────────────────────────────────────
+services:
+
+  # ----------------------------------------------------------
+  #  Switch 1 — Cisco Catalyst 3850-48P (Core Switch)
+  # ----------------------------------------------------------
+  cisco-switch-1:
+    <<: *snmpsim-common
+    build:
+      context: ./cisco-switch
+      dockerfile: Dockerfile
+    container_name: cisco-switch-1
+    hostname: NYC-CORE-SW-01
+    ports:
+      - "1161:161/udp"
+    environment:
+      REGENERATE_DATA: "false"
+      SNMP_PORT: "161"
+      LOG_LEVEL: "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.10
+    labels:
+      - "simulator.device=cisco-catalyst-3850"
+      - "simulator.model=WS-C3850-48P"
+      - "simulator.community=public"
+      - "simulator.port=1161"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # ----------------------------------------------------------
+  #  Switch 2 — Cisco Catalyst 2960X-48FPD-L (Access Switch)
+  # ----------------------------------------------------------
+  cisco-switch-2:
+    <<: *snmpsim-common
+    build:
+      context: ./cisco-switch
+      dockerfile: Dockerfile
+    container_name: cisco-switch-2
+    hostname: NYC-ACC-SW-01
+    ports:
+      - "1162:161/udp"
+    environment:
+      REGENERATE_DATA: "false"
+      SNMP_PORT: "161"
+      LOG_LEVEL: "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.11
+    labels:
+      - "simulator.device=cisco-catalyst-2960x"
+      - "simulator.model=WS-C2960X-48FPD-L"
+      - "simulator.community=public"
+      - "simulator.port=1162"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # ----------------------------------------------------------
+  #  Switch 3 — Cisco Catalyst 4500X-16 (Distribution Switch)
+  # ----------------------------------------------------------
+  cisco-switch-3:
+    <<: *snmpsim-common
+    build:
+      context: ./cisco-switch
+      dockerfile: Dockerfile
+    container_name: cisco-switch-3
+    hostname: NYC-DIST-SW-01
+    ports:
+      - "1163:161/udp"
+    environment:
+      REGENERATE_DATA: "false"
+      SNMP_PORT: "161"
+      LOG_LEVEL: "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.12
+    labels:
+      - "simulator.device=cisco-catalyst-4500x"
+      - "simulator.model=WS-C4500X-16"
+      - "simulator.community=public"
+      - "simulator.port=1163"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # ──────────────────────────────────────────────────────────
+  #  NetFlow Exporters  (one per switch)
+  #  Send to COLLECTOR_HOST:COLLECTOR_PORT via UDP
+  #  Set COLLECTOR_HOST to your collector's IP / hostname.
+  #  Use "host.docker.internal" to reach your local machine.
+  # ──────────────────────────────────────────────────────────
+
+  # NetFlow for Switch 1 — CORE-SW-01 / Catalyst 3850-48P
+  netflow-switch-1:
+    build:
+      context: ./cisco-switch
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-switch-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:      "CORE-SW-01"
+      DEVICE_IP:        "192.168.1.10"
+      NETFLOW_VERSION:  "9"
+      COLLECTOR_HOST:   "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:   "${NETFLOW_PORT:-2055}"
+      EXPORT_INTERVAL:  "30"
+      FLOWS_PER_EXPORT: "20"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.13
+    labels:
+      - "simulator.device=cisco-catalyst-3850"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+
+  # NetFlow for Switch 2 — ACCESS-SW-01 / Catalyst 2960X
+  netflow-switch-2:
+    build:
+      context: ./cisco-switch
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-switch-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:      "ACCESS-SW-01"
+      DEVICE_IP:        "192.168.1.11"
+      NETFLOW_VERSION:  "9"
+      COLLECTOR_HOST:   "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:   "${NETFLOW_PORT:-2055}"
+      EXPORT_INTERVAL:  "30"
+      FLOWS_PER_EXPORT: "15"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.14
+    labels:
+      - "simulator.device=cisco-catalyst-2960x"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+
+  # NetFlow for Switch 3 — DIST-SW-01 / Catalyst 4500X
+  netflow-switch-3:
+    build:
+      context: ./cisco-switch
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-switch-3
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:      "DIST-SW-01"
+      DEVICE_IP:        "192.168.1.12"
+      NETFLOW_VERSION:  "9"
+      COLLECTOR_HOST:   "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:   "${NETFLOW_PORT:-2055}"
+      EXPORT_INTERVAL:  "30"
+      FLOWS_PER_EXPORT: "25"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.15
+    labels:
+      - "simulator.device=cisco-catalyst-4500x"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+
+  # ──────────────────────────────────────────────────────────
+  #  Syslog Emitters  (one per switch)
+  #  Send RFC 3164 syslog UDP datagrams to COLLECTOR_HOST:SYSLOG_PORT
+  # ──────────────────────────────────────────────────────────
+
+  # Syslog for Switch 1 — CORE-SW-01
+  syslog-switch-1:
+    build:
+      context: ./cisco-switch
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-switch-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:     "CORE-SW-01"
+      DEVICE_IP:       "192.168.1.10"
+      IOS_VERSION:     "16.12.5"
+      SYSLOG_VERSION:  "3164"
+      COLLECTOR_HOST:  "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:  "${SYSLOG_PORT:-514}"
+      MIN_INTERVAL:    "5"
+      MAX_INTERVAL:    "20"
+      BURST_ENABLED:   "true"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.16
+    labels:
+      - "simulator.device=cisco-catalyst-3850"
+      - "simulator.protocol=syslog"
+      - "simulator.rfc=3164"
+
+  # Syslog for Switch 2 — ACCESS-SW-01
+  syslog-switch-2:
+    build:
+      context: ./cisco-switch
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-switch-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:     "ACCESS-SW-01"
+      DEVICE_IP:       "192.168.1.11"
+      IOS_VERSION:     "15.2(2)E8"
+      SYSLOG_VERSION:  "3164"
+      COLLECTOR_HOST:  "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:  "${SYSLOG_PORT:-514}"
+      MIN_INTERVAL:    "8"
+      MAX_INTERVAL:    "30"
+      BURST_ENABLED:   "true"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.17
+    labels:
+      - "simulator.device=cisco-catalyst-2960x"
+      - "simulator.protocol=syslog"
+      - "simulator.rfc=3164"
+
+  # Syslog for Switch 3 — DIST-SW-01
+  syslog-switch-3:
+    build:
+      context: ./cisco-switch
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-switch-3
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:     "DIST-SW-01"
+      DEVICE_IP:       "192.168.1.12"
+      IOS_VERSION:     "03.11.06.E"
+      SYSLOG_VERSION:  "3164"
+      COLLECTOR_HOST:  "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:  "${SYSLOG_PORT:-514}"
+      MIN_INTERVAL:    "10"
+      MAX_INTERVAL:    "40"
+      BURST_ENABLED:   "true"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.18
+    labels:
+      - "simulator.device=cisco-catalyst-4500x"
+      - "simulator.protocol=syslog"
+      - "simulator.rfc=3164"
+
+  # ──────────────────────────────────────────────────────────
+  #  Firewall Simulators  — Cisco ASA 5525-X / 5545-X
+  #  Each firewall device has 3 containers:
+  #    snmp   → answers SNMP polls  (ports 1164, 1165)
+  #    netflow→ pushes NetFlow v9   → COLLECTOR_HOST:2055
+  #    syslog → pushes ASA syslog   → COLLECTOR_HOST:514
+  # ──────────────────────────────────────────────────────────
+
+  # ----------------------------------------------------------
+  #  Firewall 1 — Cisco ASA 5525-X  (Primary / Active)
+  # ----------------------------------------------------------
+  cisco-firewall-1:
+    build:
+      context: ./firewall
+      dockerfile: Dockerfile
+    container_name: cisco-firewall-1
+    user: "0:0"
+    hostname: NYC-ASA-FW-01
+    restart: unless-stopped
+    ports:
+      - "1164:161/udp"
+    environment:
+      DEVICE_PROFILE: "firewall1"
+      REGENERATE_DATA: "false"
+      SNMP_PORT: "161"
+      LOG_LEVEL: "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.19
+    labels:
+      - "simulator.device=cisco-asa-5525x"
+      - "simulator.model=ASA5525"
+      - "simulator.community=public"
+      - "simulator.port=1164"
+      - "simulator.role=primary"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ----------------------------------------------------------
+  #  Firewall 2 — Cisco ASA 5545-X  (Secondary / Standby)
+  # ----------------------------------------------------------
+  cisco-firewall-2:
+    build:
+      context: ./firewall
+      dockerfile: Dockerfile
+    container_name: cisco-firewall-2
+    user: "0:0"
+    hostname: NYC-ASA-FW-02
+    restart: unless-stopped
+    ports:
+      - "1165:161/udp"
+    environment:
+      DEVICE_PROFILE: "firewall2"
+      REGENERATE_DATA: "false"
+      SNMP_PORT: "161"
+      LOG_LEVEL: "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.20
+    labels:
+      - "simulator.device=cisco-asa-5545x"
+      - "simulator.model=ASA5545"
+      - "simulator.community=public"
+      - "simulator.port=1165"
+      - "simulator.role=secondary"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # NetFlow for Firewall 1 — ASA-FW-01
+  netflow-firewall-1:
+    build:
+      context: ./firewall
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-firewall-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:      "ASA-FW-01"
+      DEVICE_IP:        "192.168.1.20"
+      OUTSIDE_IP:       "203.0.113.10"
+      INSIDE_NET:       "10.10.10"
+      DMZ_NET:          "172.16.50"
+      COLLECTOR_HOST:   "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:   "${NETFLOW_PORT:-2055}"
+      EXPORT_INTERVAL:  "30"
+      FLOWS_PER_EXPORT: "25"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.21
+    labels:
+      - "simulator.device=cisco-asa-5525x"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+
+  # NetFlow for Firewall 2 — ASA-FW-02
+  netflow-firewall-2:
+    build:
+      context: ./firewall
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-firewall-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:      "ASA-FW-02"
+      DEVICE_IP:        "192.168.1.21"
+      OUTSIDE_IP:       "203.0.113.20"
+      INSIDE_NET:       "10.20.10"
+      DMZ_NET:          "172.16.60"
+      COLLECTOR_HOST:   "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:   "${NETFLOW_PORT:-2055}"
+      EXPORT_INTERVAL:  "30"
+      FLOWS_PER_EXPORT: "30"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.22
+    labels:
+      - "simulator.device=cisco-asa-5545x"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+
+  # Syslog for Firewall 1 — ASA-FW-01
+  syslog-firewall-1:
+    build:
+      context: ./firewall
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-firewall-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:     "ASA-FW-01"
+      DEVICE_IP:       "192.168.1.20"
+      ASA_VERSION:     "9.16(4)27"
+      FAILOVER_ROLE:   "primary"
+      SYSLOG_VERSION:  "3164"
+      COLLECTOR_HOST:  "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:  "${SYSLOG_PORT:-514}"
+      MIN_INTERVAL:    "3"
+      MAX_INTERVAL:    "15"
+      BURST_ENABLED:   "true"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.23
+    labels:
+      - "simulator.device=cisco-asa-5525x"
+      - "simulator.protocol=syslog"
+      - "simulator.rfc=3164"
+
+  # Syslog for Firewall 2 — ASA-FW-02
+  syslog-firewall-2:
+    build:
+      context: ./firewall
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-firewall-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:     "ASA-FW-02"
+      DEVICE_IP:       "192.168.1.21"
+      ASA_VERSION:     "9.18(3)21"
+      FAILOVER_ROLE:   "secondary"
+      SYSLOG_VERSION:  "3164"
+      COLLECTOR_HOST:  "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:  "${SYSLOG_PORT:-514}"
+      MIN_INTERVAL:    "5"
+      MAX_INTERVAL:    "25"
+      BURST_ENABLED:   "true"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.24
+    labels:
+      - "simulator.device=cisco-asa-5545x"
+      - "simulator.protocol=syslog"
+      - "simulator.rfc=3164"
+
+  # ──────────────────────────────────────────────────────────
+  #  Router Simulators — Cisco ISR4451-X / ISR4331
+  #  Each router has 3 containers:
+  #    snmp    → answers SNMP polls  (ports 1166, 1167)
+  #    netflow → pushes NetFlow v9   → COLLECTOR_HOST:2055
+  #    syslog  → pushes IOS-XE syslog → COLLECTOR_HOST:514
+  #
+  #  Topology (switch ↔ router connections):
+  #    ROUTER-01 gi0/0/0 → CORE-SW-01  (172.28.0.10 / 192.168.1.10)
+  #    ROUTER-01 gi0/0/1 → DIST-SW-01  (172.28.0.12 / 192.168.1.12)
+  #    ROUTER-01 gi0/0/3 → ROUTER-02   (10.1.0.x P2P)
+  #    ROUTER-02 gi0/0/0 → DIST-SW-01  (172.28.0.12 / 192.168.1.12)
+  #    ROUTER-02 gi0/0/2 → ROUTER-01   (10.1.0.x P2P)
+  #  OSPF area 0 runs between all routers and switches.
+  #  iBGP AS 65001 peers: ROUTER-01 ↔ ROUTER-02
+  # ──────────────────────────────────────────────────────────
+
+  # ----------------------------------------------------------
+  #  Router 1 — Cisco ISR4451-X  (ROUTER-01)
+  # ----------------------------------------------------------
+  cisco-router-1:
+    build:
+      context: ./router
+      dockerfile: Dockerfile
+    container_name: cisco-router-1
+    user: "0:0"
+    hostname: NYC-WAN-RTR-01
+    restart: unless-stopped
+    ports:
+      - "1166:161/udp"
+    environment:
+      DEVICE_PROFILE:  "router1"
+      REGENERATE_DATA: "false"
+      SNMP_PORT:       "161"
+      LOG_LEVEL:       "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.25
+    labels:
+      - "simulator.device=cisco-isr4451"
+      - "simulator.model=ISR4451-X/K9"
+      - "simulator.community=public"
+      - "simulator.port=1166"
+      - "simulator.connects-to=CORE-SW-01,DIST-SW-01,ROUTER-02"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ----------------------------------------------------------
+  #  Router 2 — Cisco ISR4331  (ROUTER-02 / MPLS edge)
+  # ----------------------------------------------------------
+  cisco-router-2:
+    build:
+      context: ./router
+      dockerfile: Dockerfile
+    container_name: cisco-router-2
+    user: "0:0"
+    hostname: NYC-WAN-RTR-02
+    restart: unless-stopped
+    ports:
+      - "1167:161/udp"
+    environment:
+      DEVICE_PROFILE:  "router2"
+      REGENERATE_DATA: "false"
+      SNMP_PORT:       "161"
+      LOG_LEVEL:       "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.26
+    labels:
+      - "simulator.device=cisco-isr4331"
+      - "simulator.model=ISR4331/K9"
+      - "simulator.community=public"
+      - "simulator.port=1167"
+      - "simulator.connects-to=DIST-SW-01,ROUTER-01"
+      - "simulator.mpls=enabled"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # NetFlow for Router 1 — ROUTER-01
+  netflow-router-1:
+    build:
+      context: ./router
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-router-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:      "ROUTER-01"
+      DEVICE_IP:        "192.168.1.1"
+      WAN_IP:           "203.0.113.1"
+      PEER_ROUTER_IP:   "10.1.0.2"
+      SWITCH_NETS:      "192.168.1.10,192.168.1.11,192.168.1.12"
+      MPLS_ENABLED:     "false"
+      COLLECTOR_HOST:   "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:   "${NETFLOW_PORT:-2055}"
+      EXPORT_INTERVAL:  "30"
+      FLOWS_PER_EXPORT: "25"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.27
+    labels:
+      - "simulator.device=cisco-isr4451"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+
+  # NetFlow for Router 2 — ROUTER-02
+  netflow-router-2:
+    build:
+      context: ./router
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-router-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:      "ROUTER-02"
+      DEVICE_IP:        "192.168.1.2"
+      WAN_IP:           "198.51.100.1"
+      PEER_ROUTER_IP:   "10.1.0.1"
+      SWITCH_NETS:      "192.168.1.10,192.168.1.11,192.168.1.12"
+      MPLS_ENABLED:     "true"
+      COLLECTOR_HOST:   "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:   "${NETFLOW_PORT:-2055}"
+      EXPORT_INTERVAL:  "30"
+      FLOWS_PER_EXPORT: "25"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.28
+    labels:
+      - "simulator.device=cisco-isr4331"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+      - "simulator.mpls=enabled"
+
+  # Syslog for Router 1 — ROUTER-01
+  syslog-router-1:
+    build:
+      context: ./router
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-router-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:     "ROUTER-01"
+      DEVICE_IP:       "192.168.1.1"
+      IOS_VERSION:     "16.12.6"
+      MPLS_ENABLED:    "false"
+      COLLECTOR_HOST:  "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:  "${SYSLOG_PORT:-514}"
+      MIN_INTERVAL:    "5"
+      MAX_INTERVAL:    "25"
+      BURST_ENABLED:   "true"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.29
+    labels:
+      - "simulator.device=cisco-isr4451"
+      - "simulator.protocol=syslog"
+      - "simulator.rfc=3164"
+
+  # Syslog for Router 2 — ROUTER-02
+  syslog-router-2:
+    build:
+      context: ./router
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-router-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:     "ROUTER-02"
+      DEVICE_IP:       "192.168.1.2"
+      IOS_VERSION:     "16.12.5"
+      MPLS_ENABLED:    "true"
+      COLLECTOR_HOST:  "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:  "${SYSLOG_PORT:-514}"
+      MIN_INTERVAL:    "6"
+      MAX_INTERVAL:    "30"
+      BURST_ENABLED:   "true"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.30
+    labels:
+      - "simulator.device=cisco-isr4331"
+      - "simulator.protocol=syslog"
+      - "simulator.rfc=3164"
+      - "simulator.mpls=enabled"
+
+  # ══════════════════════════════════════════════════════════
+  #  Juniper EX4300 Switch Simulators
+  #  Each switch has 3 containers:
+  #    snmp    → answers SNMP polls  (ports 1168, 1169)
+  #    netflow → pushes NetFlow v9   (template_id=259) → COLLECTOR_HOST:2055
+  #    syslog  → pushes JUNOS syslog → COLLECTOR_HOST:514
+  #
+  #  Topology:
+  #    JNX-SW-01 (EX4300-48P)  uplinks → CORE-SW-01 via xe-0/0/0..1
+  #    JNX-SW-02 (EX4300-24T)  uplinks → DIST-SW-01 via xe-0/0/0
+  #  LLDP neighbours, OSPF area 0, IRB L3 inter-VLAN routing.
+  # ══════════════════════════════════════════════════════════
+
+  # ----------------------------------------------------------
+  #  Juniper Switch 1 — EX4300-48P  (JNX-SW-01)
+  # ----------------------------------------------------------
+  juniper-switch-1:
+    build:
+      context: ./juniper
+      dockerfile: Dockerfile
+    container_name: juniper-switch-1
+    user: "0:0"
+    hostname: NYC-JNX-SW-01
+    restart: unless-stopped
+    ports:
+      - "1168:161/udp"
+    environment:
+      DEVICE_PROFILE:  "juniper1"
+      REGENERATE_DATA: "false"
+      SNMP_PORT:       "161"
+      LOG_LEVEL:       "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.31
+    labels:
+      - "simulator.device=juniper-ex4300-48p"
+      - "simulator.model=EX4300-48P"
+      - "simulator.community=public"
+      - "simulator.port=1168"
+      - "simulator.connects-to=CORE-SW-01"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ----------------------------------------------------------
+  #  Juniper Switch 2 — EX4300-24T  (JNX-SW-02)
+  # ----------------------------------------------------------
+  juniper-switch-2:
+    build:
+      context: ./juniper
+      dockerfile: Dockerfile
+    container_name: juniper-switch-2
+    user: "0:0"
+    hostname: NYC-JNX-SW-02
+    restart: unless-stopped
+    ports:
+      - "1169:161/udp"
+    environment:
+      DEVICE_PROFILE:  "juniper2"
+      REGENERATE_DATA: "false"
+      SNMP_PORT:       "161"
+      LOG_LEVEL:       "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.32
+    labels:
+      - "simulator.device=juniper-ex4300-24t"
+      - "simulator.model=EX4300-24T"
+      - "simulator.community=public"
+      - "simulator.port=1169"
+      - "simulator.connects-to=DIST-SW-01"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # NetFlow for Juniper Switch 1 — JNX-SW-01
+  netflow-juniper-1:
+    build:
+      context: ./juniper
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-juniper-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:       "JNX-SW-01"
+      DEVICE_IP:         "192.168.1.31"
+      COLLECTOR_HOST:    "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:    "${NETFLOW_PORT:-2055}"
+      FLOW_INTERVAL:     "30"
+      FLOWS_PER_EXPORT:  "20"
+      NF9_SOURCE_ID:     "31"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.33
+    labels:
+      - "simulator.device=juniper-ex4300-48p"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+      - "simulator.template_id=259"
+
+  # NetFlow for Juniper Switch 2 — JNX-SW-02
+  netflow-juniper-2:
+    build:
+      context: ./juniper
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-juniper-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:       "JNX-SW-02"
+      DEVICE_IP:         "192.168.1.32"
+      COLLECTOR_HOST:    "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:    "${NETFLOW_PORT:-2055}"
+      FLOW_INTERVAL:     "30"
+      FLOWS_PER_EXPORT:  "15"
+      NF9_SOURCE_ID:     "32"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.34
+    labels:
+      - "simulator.device=juniper-ex4300-24t"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+      - "simulator.template_id=259"
+
+  # Syslog for Juniper Switch 1 — JNX-SW-01
+  syslog-juniper-1:
+    build:
+      context: ./juniper
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-juniper-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:    "JNX-SW-01"
+      DEVICE_IP:      "192.168.1.31"
+      SYSLOG_HOST:    "${COLLECTOR_HOST:-host.docker.internal}"
+      SYSLOG_PORT:    "${SYSLOG_PORT:-514}"
+      LOG_INTERVAL:   "5"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.35
+    labels:
+      - "simulator.device=juniper-ex4300-48p"
+      - "simulator.protocol=syslog"
+      - "simulator.format=junos"
+
+  # Syslog for Juniper Switch 2 — JNX-SW-02
+  syslog-juniper-2:
+    build:
+      context: ./juniper
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-juniper-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:    "JNX-SW-02"
+      DEVICE_IP:      "192.168.1.32"
+      SYSLOG_HOST:    "${COLLECTOR_HOST:-host.docker.internal}"
+      SYSLOG_PORT:    "${SYSLOG_PORT:-514}"
+      LOG_INTERVAL:   "7"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.36
+    labels:
+      - "simulator.device=juniper-ex4300-24t"
+      - "simulator.protocol=syslog"
+      - "simulator.format=junos"
+
+  # ══════════════════════════════════════════════════════════
+  #  FortiGate Firewall Simulators
+  #  Each firewall has 3 containers:
+  #    snmp    → answers SNMP polls  (ports 1170, 1171)
+  #    netflow → pushes NetFlow v9   (template_id=260, fw_event field)
+  #    syslog  → pushes FortiOS key=value logs
+  #
+  #  Topology:
+  #    FGT-FW-01 (FGT-100F)  WAN1→ISP  LAN→10.0.10.0/24  DMZ→10.0.30.0/24
+  #    FGT-FW-02 (FGT-200F)  WAN1→ISP2 LAN→10.0.20.0/24  HA-backup of FW-01
+  # ══════════════════════════════════════════════════════════
+
+  # ----------------------------------------------------------
+  #  FortiGate 1 — FortiGate-100F  (FGT-FW-01, standalone)
+  # ----------------------------------------------------------
+  fortigate-1:
+    build:
+      context: ./fortigate
+      dockerfile: Dockerfile
+    container_name: fortigate-1
+    user: "0:0"
+    hostname: NYC-FGT-FW-01
+    restart: unless-stopped
+    ports:
+      - "1170:161/udp"
+    environment:
+      DEVICE_PROFILE:  "fortigate1"
+      REGENERATE_DATA: "false"
+      SNMP_PORT:       "161"
+      LOG_LEVEL:       "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.37
+    labels:
+      - "simulator.device=fortigate-100f"
+      - "simulator.model=FortiGate-100F"
+      - "simulator.community=public"
+      - "simulator.port=1170"
+      - "simulator.role=standalone"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ----------------------------------------------------------
+  #  FortiGate 2 — FortiGate-200F  (FGT-FW-02, HA backup)
+  # ----------------------------------------------------------
+  fortigate-2:
+    build:
+      context: ./fortigate
+      dockerfile: Dockerfile
+    container_name: fortigate-2
+    user: "0:0"
+    hostname: NYC-FGT-FW-02
+    restart: unless-stopped
+    ports:
+      - "1171:161/udp"
+    environment:
+      DEVICE_PROFILE:  "fortigate2"
+      REGENERATE_DATA: "false"
+      SNMP_PORT:       "161"
+      LOG_LEVEL:       "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.38
+    labels:
+      - "simulator.device=fortigate-200f"
+      - "simulator.model=FortiGate-200F"
+      - "simulator.community=public"
+      - "simulator.port=1171"
+      - "simulator.role=ha-backup"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # NetFlow for FortiGate 1 — FGT-FW-01
+  netflow-fortigate-1:
+    build:
+      context: ./fortigate
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-fortigate-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:       "FGT-FW-01"
+      DEVICE_IP:         "192.168.1.37"
+      COLLECTOR_HOST:    "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:    "${NETFLOW_PORT:-2055}"
+      FLOW_INTERVAL:     "30"
+      FLOWS_PER_EXPORT:  "25"
+      NF9_SOURCE_ID:     "37"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.44
+    labels:
+      - "simulator.device=fortigate-100f"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+      - "simulator.template_id=260"
+
+  # NetFlow for FortiGate 2 — FGT-FW-02
+  netflow-fortigate-2:
+    build:
+      context: ./fortigate
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-fortigate-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:       "FGT-FW-02"
+      DEVICE_IP:         "192.168.1.38"
+      COLLECTOR_HOST:    "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:    "${NETFLOW_PORT:-2055}"
+      FLOW_INTERVAL:     "30"
+      FLOWS_PER_EXPORT:  "20"
+      NF9_SOURCE_ID:     "38"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.45
+    labels:
+      - "simulator.device=fortigate-200f"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+      - "simulator.template_id=260"
+
+  # Syslog for FortiGate 1 — FGT-FW-01
+  syslog-fortigate-1:
+    build:
+      context: ./fortigate
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-fortigate-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:      "FGT-FW-01"
+      DEVICE_IP:        "192.168.1.37"
+      DEVICE_SERIAL:    "FGT100FTK22000001"
+      FIRMWARE:         "v7.2.5"
+      SYSLOG_HOST:      "${COLLECTOR_HOST:-host.docker.internal}"
+      SYSLOG_PORT:      "${SYSLOG_PORT:-514}"
+      LOG_INTERVAL:     "3"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.46
+    labels:
+      - "simulator.device=fortigate-100f"
+      - "simulator.protocol=syslog"
+      - "simulator.format=fortios"
+
+  # Syslog for FortiGate 2 — FGT-FW-02
+  syslog-fortigate-2:
+    build:
+      context: ./fortigate
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-fortigate-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:      "FGT-FW-02"
+      DEVICE_IP:        "192.168.1.38"
+      DEVICE_SERIAL:    "FGT200FTK22000002"
+      FIRMWARE:         "v7.2.5"
+      SYSLOG_HOST:      "${COLLECTOR_HOST:-host.docker.internal}"
+      SYSLOG_PORT:      "${SYSLOG_PORT:-514}"
+      LOG_INTERVAL:     "4"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.47
+    labels:
+      - "simulator.device=fortigate-200f"
+      - "simulator.protocol=syslog"
+      - "simulator.format=fortios"
+
+  # ══════════════════════════════════════════════════════════
+  #  Zabbix 7.x Monitoring Stack
+  #  Shares snmp-net so it can poll all simulated devices
+  #  at their fixed IPs (172.28.0.10–172.28.0.30) directly.
+  # ══════════════════════════════════════════════════════════
+
+  # ══════════════════════════════════════════════════════════
+  #  Palo Alto Networks NGFW Simulators
+  #  PA-NGFW-01 (PA-3220)  Trust→10.0.40.0/24  DMZ→10.0.50.0/24  HA-active
+  #  PA-NGFW-02 (PA-3260)  Trust→10.0.41.0/24  HA-passive of NGFW-01
+  # ══════════════════════════════════════════════════════════
+
+  # ----------------------------------------------------------
+  #  Palo Alto 1 — PA-3220  (PA-NGFW-01, HA active)
+  # ----------------------------------------------------------
+  paloalto-1:
+    build:
+      context: ./paloalto
+      dockerfile: Dockerfile
+    container_name: paloalto-1
+    user: "0:0"
+    hostname: NYC-PA-FW-01
+    restart: unless-stopped
+    ports:
+      - "1172:161/udp"
+    environment:
+      DEVICE_PROFILE:  "paloalto1"
+      REGENERATE_DATA: "false"
+      SNMP_PORT:       "161"
+      LOG_LEVEL:       "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.48
+    labels:
+      - "simulator.device=paloalto-pa3220"
+      - "simulator.model=PA-3220"
+      - "simulator.community=public"
+      - "simulator.port=1172"
+      - "simulator.role=ha-active"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ----------------------------------------------------------
+  #  Palo Alto 2 — PA-3260  (PA-NGFW-02, HA passive)
+  # ----------------------------------------------------------
+  paloalto-2:
+    build:
+      context: ./paloalto
+      dockerfile: Dockerfile
+    container_name: paloalto-2
+    user: "0:0"
+    hostname: NYC-PA-FW-02
+    restart: unless-stopped
+    ports:
+      - "1173:161/udp"
+    environment:
+      DEVICE_PROFILE:  "paloalto2"
+      REGENERATE_DATA: "false"
+      SNMP_PORT:       "161"
+      LOG_LEVEL:       "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.49
+    labels:
+      - "simulator.device=paloalto-pa3260"
+      - "simulator.model=PA-3260"
+      - "simulator.community=public"
+      - "simulator.port=1173"
+      - "simulator.role=ha-passive"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # NetFlow for Palo Alto 1 — PA-NGFW-01
+  netflow-paloalto-1:
+    build:
+      context: ./paloalto
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-paloalto-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:       "PA-NGFW-01"
+      DEVICE_IP:         "192.168.1.48"
+      COLLECTOR_HOST:    "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:    "${NETFLOW_PORT:-2055}"
+      FLOW_INTERVAL:     "30"
+      FLOWS_PER_EXPORT:  "25"
+      NF9_SOURCE_ID:     "48"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.50
+    labels:
+      - "simulator.device=paloalto-pa3220"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+      - "simulator.template_id=270"
+
+  # NetFlow for Palo Alto 2 — PA-NGFW-02
+  netflow-paloalto-2:
+    build:
+      context: ./paloalto
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-paloalto-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:       "PA-NGFW-02"
+      DEVICE_IP:         "192.168.1.49"
+      COLLECTOR_HOST:    "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:    "${NETFLOW_PORT:-2055}"
+      FLOW_INTERVAL:     "30"
+      FLOWS_PER_EXPORT:  "20"
+      NF9_SOURCE_ID:     "49"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.51
+    labels:
+      - "simulator.device=paloalto-pa3260"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+      - "simulator.template_id=270"
+
+  # Syslog for Palo Alto 1 — PA-NGFW-01
+  syslog-paloalto-1:
+    build:
+      context: ./paloalto
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-paloalto-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:      "PA-NGFW-01"
+      DEVICE_IP:        "192.168.1.48"
+      DEVICE_SERIAL:    "PA3220ABCD1234"
+      SYSLOG_HOST:      "${COLLECTOR_HOST:-host.docker.internal}"
+      SYSLOG_PORT:      "${SYSLOG_PORT:-514}"
+      LOG_INTERVAL:     "2"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.52
+    labels:
+      - "simulator.device=paloalto-pa3220"
+      - "simulator.protocol=syslog"
+      - "simulator.format=panos"
+
+  # Syslog for Palo Alto 2 — PA-NGFW-02
+  syslog-paloalto-2:
+    build:
+      context: ./paloalto
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-paloalto-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:      "PA-NGFW-02"
+      DEVICE_IP:        "192.168.1.49"
+      DEVICE_SERIAL:    "PA3260EFGH5678"
+      SYSLOG_HOST:      "${COLLECTOR_HOST:-host.docker.internal}"
+      SYSLOG_PORT:      "${SYSLOG_PORT:-514}"
+      LOG_INTERVAL:     "3"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.53
+    labels:
+      - "simulator.device=paloalto-pa3260"
+      - "simulator.protocol=syslog"
+      - "simulator.format=panos"
+
+  # ══════════════════════════════════════════════════════════
+  #  F5 BIG-IP LTM Simulators
+  #  Each BIG-IP has 3 containers:
+  #    snmp    -> answers SNMP polls  (ports 1174, 1175)
+  #    netflow -> pushes NetFlow v9   -> COLLECTOR_HOST:2055
+  #    syslog  -> pushes BIG-IP syslog -> COLLECTOR_HOST:514
+  #
+  #  Topology:
+  #    BIGIP-LTM-01 (BIG-IP 2000s)  VIPs 203.0.113.100-101  backends 10.30.10.x
+  #      4 pools / 16 members
+  #    BIGIP-LTM-02 (BIG-IP 4000s)  VIPs 203.0.113.110-112  backends 10.30.20.x
+  #      6 pools / 24 members
+  # ======================================================
+
+  # ----------------------------------------------------------
+  #  BIG-IP 1 -- F5 BIG-IP 2000s  (BIGIP-LTM-01)
+  # ----------------------------------------------------------
+  f5bigip-1:
+    build:
+      context: ./f5bigip
+      dockerfile: Dockerfile
+    container_name: f5bigip-1
+    user: "0:0"
+    hostname: NYC-F5-LTM-01
+    restart: unless-stopped
+    ports:
+      - "1174:161/udp"
+    environment:
+      DEVICE_PROFILE:  "bigip1"
+      REGENERATE_DATA: "false"
+      SNMP_PORT:       "161"
+      LOG_LEVEL:       "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.54
+    labels:
+      - "simulator.device=f5-bigip-2000s"
+      - "simulator.model=BIG-IP 2000s"
+      - "simulator.community=public"
+      - "simulator.port=1174"
+      - "simulator.role=active"
+      - "simulator.pools=4"
+      - "simulator.members=16"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ----------------------------------------------------------
+  #  BIG-IP 2 -- F5 BIG-IP 4000s  (BIGIP-LTM-02)
+  # ----------------------------------------------------------
+  f5bigip-2:
+    build:
+      context: ./f5bigip
+      dockerfile: Dockerfile
+    container_name: f5bigip-2
+    user: "0:0"
+    hostname: NYC-F5-LTM-02
+    restart: unless-stopped
+    ports:
+      - "1175:161/udp"
+    environment:
+      DEVICE_PROFILE:  "bigip2"
+      REGENERATE_DATA: "false"
+      SNMP_PORT:       "161"
+      LOG_LEVEL:       "info"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.55
+    labels:
+      - "simulator.device=f5-bigip-4000s"
+      - "simulator.model=BIG-IP 4000s"
+      - "simulator.community=public"
+      - "simulator.port=1175"
+      - "simulator.role=active"
+      - "simulator.pools=6"
+      - "simulator.members=24"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "grep -qa snmpsim-command-responder /proc/*/cmdline || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # NetFlow for BIG-IP 1 -- BIGIP-LTM-01
+  netflow-f5bigip-1:
+    build:
+      context: ./f5bigip
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-f5bigip-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:        "BIGIP-LTM-01"
+      DEVICE_IP:          "192.168.1.54"
+      SELF_EXT_IP:        "203.0.113.30"
+      SNAT_POOL_PREFIX:   "10.30.10"
+      POOL_MEMBER_PREFIX: "10.30.10"
+      COLLECTOR_HOST:     "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:     "${NETFLOW_PORT:-2055}"
+      EXPORT_INTERVAL:    "30"
+      FLOWS_PER_EXPORT:   "30"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.56
+    labels:
+      - "simulator.device=f5-bigip-2000s"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+
+  # NetFlow for BIG-IP 2 -- BIGIP-LTM-02
+  netflow-f5bigip-2:
+    build:
+      context: ./f5bigip
+      dockerfile: Dockerfile.netflow
+    container_name: netflow-f5bigip-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:        "BIGIP-LTM-02"
+      DEVICE_IP:          "192.168.1.55"
+      SELF_EXT_IP:        "203.0.113.31"
+      SNAT_POOL_PREFIX:   "10.30.20"
+      POOL_MEMBER_PREFIX: "10.30.20"
+      COLLECTOR_HOST:     "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:     "${NETFLOW_PORT:-2055}"
+      EXPORT_INTERVAL:    "30"
+      FLOWS_PER_EXPORT:   "40"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.57
+    labels:
+      - "simulator.device=f5-bigip-4000s"
+      - "simulator.protocol=netflow"
+      - "simulator.version=9"
+
+  # Syslog for BIG-IP 1 -- BIGIP-LTM-01
+  syslog-f5bigip-1:
+    build:
+      context: ./f5bigip
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-f5bigip-1
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:     "BIGIP-LTM-01"
+      DEVICE_IP:       "192.168.1.54"
+      BIGIP_VERSION:   "16.1.4.1"
+      HA_ROLE:         "active"
+      SYSLOG_VERSION:  "3164"
+      COLLECTOR_HOST:  "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:  "${SYSLOG_PORT:-514}"
+      MIN_INTERVAL:    "2"
+      MAX_INTERVAL:    "12"
+      BURST_ENABLED:   "true"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.58
+    labels:
+      - "simulator.device=f5-bigip-2000s"
+      - "simulator.protocol=syslog"
+      - "simulator.rfc=3164"
+
+  # Syslog for BIG-IP 2 -- BIGIP-LTM-02
+  syslog-f5bigip-2:
+    build:
+      context: ./f5bigip
+      dockerfile: Dockerfile.syslog
+    container_name: syslog-f5bigip-2
+    restart: unless-stopped
+    environment:
+      DEVICE_NAME:     "BIGIP-LTM-02"
+      DEVICE_IP:       "192.168.1.55"
+      BIGIP_VERSION:   "17.1.1"
+      HA_ROLE:         "active"
+      SYSLOG_VERSION:  "3164"
+      COLLECTOR_HOST:  "${COLLECTOR_HOST:-host.docker.internal}"
+      COLLECTOR_PORT:  "${SYSLOG_PORT:-514}"
+      MIN_INTERVAL:    "3"
+      MAX_INTERVAL:    "15"
+      BURST_ENABLED:   "true"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.59
+    labels:
+      - "simulator.device=f5-bigip-4000s"
+      - "simulator.protocol=syslog"
+      - "simulator.rfc=3164"
+
+  # ----------------------------------------------------------
+  #  PostgreSQL 16 — Zabbix backend database
+  # ----------------------------------------------------------
+  zabbix-db:
+    image: postgres:16-alpine
+    container_name: zabbix-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       "${ZABBIX_DB_NAME:-zabbix}"
+      POSTGRES_USER:     "${ZABBIX_DB_USER:-zabbix}"
+      POSTGRES_PASSWORD: "${ZABBIX_DB_PASSWORD:-zabbix_secret}"
+    volumes:
+      - zabbix-db-data:/var/lib/postgresql/data
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.40
+    labels:
+      - "zabbix.component=database"
+      - "zabbix.version=7"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ZABBIX_DB_USER:-zabbix} -d ${ZABBIX_DB_NAME:-zabbix}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ----------------------------------------------------------
+  #  Zabbix Server 7.2 — core monitoring / SNMP polling engine
+  # ----------------------------------------------------------
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:ubuntu-7.2-latest
+    container_name: zabbix-server
+    restart: unless-stopped
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+    ports:
+      - "10051:10051"          # Zabbix trapper (active agents)
+      - "162:162/udp"          # SNMP trap receiver
+    environment:
+      DB_SERVER_HOST:          "zabbix-db"
+      DB_SERVER_PORT:          "5432"
+      POSTGRES_DB:             "${ZABBIX_DB_NAME:-zabbix}"
+      POSTGRES_USER:           "${ZABBIX_DB_USER:-zabbix}"
+      POSTGRES_PASSWORD:       "${ZABBIX_DB_PASSWORD:-zabbix_secret}"
+      ZBX_STARTPOLLERS:        "10"
+      ZBX_STARTSNMPPOLLERS:    "5"
+      ZBX_STARTPINGERS:        "5"
+      ZBX_STARTTRAPPERS:       "5"
+      ZBX_SNMPTRAPPERFILE:     "/var/lib/zabbix/snmptraps/snmptraps.log"
+      ZBX_HOUSEKEEPINGFREQUENCY: "1"
+      ZBX_MAXHOUSEKEEPERDELETE:  "5000"
+      ZBX_LOGSLOWQUERIES:      "3000"
+      ZBX_TIMEOUT:             "10"
+    volumes:
+      - zabbix-server-alertscripts:/usr/lib/zabbix/alertscripts
+      - zabbix-server-externalscripts:/usr/lib/zabbix/externalscripts
+      - zabbix-snmptraps:/var/lib/zabbix/snmptraps
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.41
+    labels:
+      - "zabbix.component=server"
+      - "zabbix.version=7.2"
+    healthcheck:
+      test: ["CMD-SHELL", "zabbix_server -R config_cache_reload 2>/dev/null || exit 0"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # ----------------------------------------------------------
+  #  Zabbix Web UI 7.2 — Nginx + PHP-FPM frontend
+  #  Access: http://localhost:8080  (Admin / zabbix)
+  # ----------------------------------------------------------
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:ubuntu-7.2-latest
+    container_name: zabbix-web
+    restart: unless-stopped
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+      zabbix-server:
+        condition: service_started
+    ports:
+      - "8081:8080"            # Zabbix Web UI (HTTP)
+    environment:
+      ZBX_SERVER_HOST:         "zabbix-server"
+      ZBX_SERVER_PORT:         "10051"
+      DB_SERVER_HOST:          "zabbix-db"
+      DB_SERVER_PORT:          "5432"
+      POSTGRES_DB:             "${ZABBIX_DB_NAME:-zabbix}"
+      POSTGRES_USER:           "${ZABBIX_DB_USER:-zabbix}"
+      POSTGRES_PASSWORD:       "${ZABBIX_DB_PASSWORD:-zabbix_secret}"
+      PHP_TZ:                  "${TZ:-UTC}"
+      ZBX_SERVER_NAME:         "Multi-Vendor Network Simulator"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.42
+    labels:
+      - "zabbix.component=web"
+      - "zabbix.version=7.2"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fso /dev/null http://localhost:8080/index.php || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # ----------------------------------------------------------
+  #  Zabbix Agent 2 — monitors the Zabbix server host itself
+  # ----------------------------------------------------------
+  zabbix-agent:
+    image: zabbix/zabbix-agent2:ubuntu-7.2-latest
+    container_name: zabbix-agent
+    restart: unless-stopped
+    depends_on:
+      - zabbix-server
+    environment:
+      ZBX_SERVER_HOST:     "zabbix-server"
+      ZBX_SERVER_PORT:     "10051"
+      ZBX_HOSTNAME:        "Zabbix server"
+      ZBX_PASSIVE_ALLOW:   "true"
+      ZBX_PASSIVESERVERS:  "172.28.0.41"
+    networks:
+      snmp-net:
+        ipv4_address: 172.28.0.43
+    labels:
+      - "zabbix.component=agent2"
+      - "zabbix.version=7.2"

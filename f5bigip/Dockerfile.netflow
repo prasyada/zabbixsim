@@ -1,0 +1,12 @@
+FROM python:3.11-slim
+
+LABEL maintainer="network-devices-simulator"
+LABEL description="F5 BIG-IP LTM NetFlow v9 Exporter Simulator"
+
+WORKDIR /app
+COPY netflow_simulator.py .
+
+RUN groupadd -r netflow && useradd -r -g netflow netflow
+USER netflow
+
+CMD ["python", "-u", "netflow_simulator.py"]

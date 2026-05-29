@@ -1,0 +1,15 @@
+FROM python:3.11-slim
+
+LABEL maintainer="netops@company.com"
+LABEL description="Palo Alto Networks NGFW Syslog Simulator"
+
+RUN useradd -r -s /bin/false syslog
+
+WORKDIR /app
+COPY syslog_simulator.py .
+
+RUN chown -R syslog:syslog /app
+
+USER syslog
+
+CMD ["python", "-u", "/app/syslog_simulator.py"]

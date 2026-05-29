@@ -1,0 +1,15 @@
+FROM python:3.11-slim
+
+LABEL maintainer="netops@company.com"
+LABEL description="Cisco Switch IOS Syslog Simulator"
+
+RUN useradd -r -s /bin/false syslogd
+
+WORKDIR /app
+COPY syslog_simulator.py .
+
+RUN chown -R syslogd:syslogd /app
+
+USER syslogd
+
+CMD ["python", "-u", "/app/syslog_simulator.py"]

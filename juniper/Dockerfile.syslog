@@ -1,0 +1,18 @@
+FROM python:3.11-slim
+
+LABEL maintainer="network-devices-simulator"
+LABEL description="Juniper EX4300 Syslog Simulator"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        net-tools \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd -r syslogd && useradd -r -g syslogd syslogd
+
+WORKDIR /app
+COPY syslog_simulator.py /app/syslog_simulator.py
+
+RUN chown -R syslogd:syslogd /app
+
+USER syslogd
+
+CMD ["python", "-u", "/app/syslog_simulator.py"]

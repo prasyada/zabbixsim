@@ -1,0 +1,138 @@
+%%{init: {'theme': 'default', 'themeVariables': {'primaryColor': '#dae8fc', 'primaryTextColor': '#1a1a2e', 'primaryBorderColor': '#6c8ebf', 'lineColor': '#555', 'secondaryColor': '#d5e8d4', 'tertiaryColor': '#fff2cc'}}}%%
+graph TD
+    %% ─────────────────────────────────────────────────
+    %% INTERNET / ISP
+    %% ─────────────────────────────────────────────────
+    ISP1["☁️ ISP1 / Internet
+    AS 65000 · eBGP peer
+    203.0.113.0/30"]
+
+    ISP2["☁️ ISP2 / Internet
+    AS 64999 · eBGP peer
+    198.51.100.0/30"]
+
+    %% ─────────────────────────────────────────────────
+    %% ROUTERS
+    %% ─────────────────────────────────────────────────
+    R1["🔀 ROUTER-01
+    Cisco ISR4451-X/K9
+    IOS-XE 16.12.6
+    Docker: 172.28.0.25 · SNMP :1166
+    Mgmt: 192.168.1.1 · Lo: 10.0.0.1
+    BGP AS 65001 · OSPF Area 0"]
+
+    R2["🔀 ROUTER-02
+    Cisco ISR4331/K9  ★ MPLS
+    IOS-XE 16.12.5
+    Docker: 172.28.0.26 · SNMP :1167
+    Mgmt: 192.168.1.2 · Lo: 10.0.0.2
+    BGP AS 65001 · OSPF Area 0"]
+
+    %% ─────────────────────────────────────────────────
+    %% FIREWALLS
+    %% ─────────────────────────────────────────────────
+    FW1["🔥 ASA-FW-01  ✅ Active
+    Cisco ASA 5525-X
+    ASA OS 9.18(3)
+    Docker: 172.28.0.19 · SNMP :1164
+    Inside: 192.168.1.20
+    Outside: 203.0.113.10"]
+
+    FW2["🔥 ASA-FW-02  ⏸ Standby
+    Cisco ASA 5545-X
+    ASA OS 9.18(3)
+    Docker: 172.28.0.20 · SNMP :1165
+    Inside: 192.168.1.21
+    Outside: 203.0.113.20"]
+
+    %% ─────────────────────────────────────────────────
+    %% SWITCHES
+    %% ─────────────────────────────────────────────────
+    SW_CORE["🖥️ CORE-SW-01
+    Cisco WS-C3850-48P
+    IOS-XE 16.12.5
+    Docker: 172.28.0.10 · SNMP :1161
+    IP: 192.168.1.10 · 48-port PoE
+    CDP → ROUTER-01 + ACCESS-SW-01"]
+
+    SW_ACCESS["🖥️ ACCESS-SW-01
+    Cisco WS-C2960X-48FPD-L
+    IOS 15.2(7)E4
+    Docker: 172.28.0.11 · SNMP :1162
+    IP: 192.168.1.11 · 48-port PoE+
+    CDP → CORE-SW-01"]
+
+    SW_DIST["🖥️ DIST-SW-01
+    Cisco WS-C4500X-16
+    IOS-XE 03.10.03.E
+    Docker: 172.28.0.12 · SNMP :1163
+    IP: 192.168.1.12 · 16× 10GE
+    CDP → ROUTER-01 + ROUTER-02"]
+
+    %% ─────────────────────────────────────────────────
+    %% COLLECTOR
+    %% ─────────────────────────────────────────────────
+    COL["📊 NMS Collector
+    COLLECTOR_HOST (.env)
+    NetFlow UDP :2055
+    Syslog UDP :514
+    SNMP polls :1161–:1167"]
+
+    %% ─────────────────────────────────────────────────
+    %% PHYSICAL / ROUTING LINKS
+    %% ─────────────────────────────────────────────────
+    ISP1 -->|"WAN · GE0/0/2"| R1
+    ISP2 -->|"WAN · GE0/0/1"| R2
+
+    R1 <-->|"GE0/0/3 ↔ GE0/0/2
+    10.1.0.0/30
+    iBGP AS65001 + OSPF"| R2
+
+    R1 -->|"GE0/0/0 → Gi1/0/49
+    OSPF + CDP"| SW_CORE
+
+    R1 -->|"GE0/0/1 → Gi1/0/15
+    OSPF + CDP"| SW_DIST
+
+    R2 -->|"GE0/0/0 → Gi1/0/16
+    OSPF + CDP"| SW_DIST
+
+    SW_CORE -->|"Gi1/0/50 → Gi1/0/49
+    CDP"| SW_ACCESS
+
+    FW1 <-.->|"HA Stateful Failover"| FW2
+
+    %% ─────────────────────────────────────────────────
+    %% TELEMETRY LINKS (dashed)
+    %% ─────────────────────────────────────────────────
+    R1 -.->|"NetFlow tmpl 258
+    Syslog LOCAL6"| COL
+    R2 -.->|"NetFlow tmpl 258 + MPLS
+    Syslog LOCAL6"| COL
+    FW1 -.->|"NetFlow tmpl 257 FW_EVENT
+    Syslog LOCAL4"| COL
+    FW2 -.->|"NetFlow tmpl 257 FW_EVENT
+    Syslog LOCAL4"| COL
+    SW_CORE -.->|"NetFlow tmpl 256
+    Syslog LOCAL7"| COL
+    SW_ACCESS -.->|"NetFlow tmpl 256
+    Syslog LOCAL7"| COL
+    SW_DIST -.->|"NetFlow tmpl 256
+    Syslog LOCAL7"| COL
+
+    %% ─────────────────────────────────────────────────
+    %% STYLES
+    %% ─────────────────────────────────────────────────
+    classDef internet   fill:#dae8fc,stroke:#6c8ebf,stroke-width:2px,color:#1a1a2e
+    classDef router     fill:#cce5ff,stroke:#004085,stroke-width:2px,color:#1a1a2e
+    classDef firewall   fill:#f8d7da,stroke:#721c24,stroke-width:2px,color:#1a1a2e
+    classDef coreswitch fill:#d4edda,stroke:#155724,stroke-width:2px,color:#1a1a2e
+    classDef accswitch  fill:#d4edda,stroke:#155724,stroke-width:1.5px,color:#1a1a2e
+    classDef collector  fill:#fff3cd,stroke:#856404,stroke-width:2px,color:#1a1a2e
+
+    class ISP1,ISP2 internet
+    class R1,R2 router
+    class FW1,FW2 firewall
+    class SW_CORE,SW_DIST coreswitch
+    class SW_ACCESS accswitch
+    class COL collector

@@ -1,0 +1,347 @@
+<mxfile host="app.diagrams.net" modified="2026-03-04T00:00:00.000Z" agent="GitHub Copilot" version="21.0.0" type="device">
+  <diagram id="network-topology" name="Network Device Simulator Topology">
+    <mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ══════════════════════════════════════════════════════════
+             TITLE
+        ══════════════════════════════════════════════════════════ -->
+        <mxCell id="title" value="Cisco Network Device Simulator — Topology" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=20;fontStyle=1;fontColor=#1a1a2e;" vertex="1" parent="1">
+          <mxGeometry x="327" y="20" width="1000" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             INTERNET / ISP CLOUD
+        ══════════════════════════════════════════════════════════ -->
+        <mxCell id="internet" value="Internet / ISP&#xa;AS 65000&#xa;(eBGP Peers)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;fontStyle=1;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="677" y="80" width="300" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             WAN LINKS (Internet to Routers)
+        ══════════════════════════════════════════════════════════ -->
+        <!-- WAN link label R1 -->
+        <mxCell id="wan1_label" value="203.0.113.0/30&#xa;GE0/0/2" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=9;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="500" y="195" width="120" height="30" as="geometry" />
+        </mxCell>
+        <!-- WAN link label R2 -->
+        <mxCell id="wan2_label" value="198.51.100.0/30&#xa;GE0/0/1" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=9;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="1034" y="195" width="120" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             ROUTER 1 — ISR4451-X
+        ══════════════════════════════════════════════════════════ -->
+        <mxCell id="router1" value="&lt;b&gt;ROUTER-01&lt;/b&gt;&#xa;Cisco ISR4451-X/K9&#xa;IOS-XE 16.12.6&#xa;172.28.0.25 | :1166&#xa;Mgmt: 192.168.1.1&#xa;Loopback: 10.0.0.1&#xa;BGP AS: 65001 | OSPF Area 0" style="shape=mxgraph.cisco.routers.router;sketch=0;html=1;pointerEvents=1;dashed=0;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;align=center;outlineConnect=0;fontSize=10;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="440" y="250" width="120" height="160" as="geometry" />
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             ROUTER 2 — ISR4331
+        ══════════════════════════════════════════════════════════ -->
+        <mxCell id="router2" value="&lt;b&gt;ROUTER-02&lt;/b&gt;&#xa;Cisco ISR4331/K9&#xa;IOS-XE 16.12.5&#xa;172.28.0.26 | :1167&#xa;Mgmt: 192.168.1.2&#xa;Loopback: 10.0.0.2&#xa;BGP AS: 65001 | MPLS ✓" style="shape=mxgraph.cisco.routers.router;sketch=0;html=1;pointerEvents=1;dashed=0;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;align=center;outlineConnect=0;fontSize=10;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="1094" y="250" width="120" height="160" as="geometry" />
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             P2P LINK BETWEEN ROUTERS
+        ══════════════════════════════════════════════════════════ -->
+        <mxCell id="p2p_link" value="10.1.0.0/30&#xa;GE0/0/3 ↔ GE0/0/2&#xa;iBGP + OSPF" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=1;exitY=0.4;exitDx=0;exitDy=0;entryX=0;entryY=0.4;entryDx=0;entryDy=0;strokeColor=#6c8ebf;strokeWidth=2;dashed=0;fontColor=#6c8ebf;fontSize=9;fontStyle=1;endArrow=none;startArrow=none;" edge="1" source="router1" target="router2" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             FIREWALLS
+        ══════════════════════════════════════════════════════════ -->
+        <mxCell id="fw1" value="&lt;b&gt;ASA-FW-01&lt;/b&gt;&#xa;Cisco ASA 5525-X&#xa;ASA OS 9.18(3)&#xa;172.28.0.19 | :1164&#xa;Inside: 192.168.1.20&#xa;Outside: 203.0.113.10&#xa;Role: Active (Primary)" style="shape=mxgraph.cisco.firewalls.firewall;sketch=0;html=1;pointerEvents=1;dashed=0;fillColor=#f8cecc;strokeColor=#b85450;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;align=center;outlineConnect=0;fontSize=10;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="280" y="480" width="120" height="140" as="geometry" />
+        </mxCell>
+
+        <mxCell id="fw2" value="&lt;b&gt;ASA-FW-02&lt;/b&gt;&#xa;Cisco ASA 5545-X&#xa;ASA OS 9.18(3)&#xa;172.28.0.20 | :1165&#xa;Inside: 192.168.1.21&#xa;Outside: 203.0.113.20&#xa;Role: Standby (Secondary)" style="shape=mxgraph.cisco.firewalls.firewall;sketch=0;html=1;pointerEvents=1;dashed=0;fillColor=#f8cecc;strokeColor=#b85450;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;align=center;outlineConnect=0;fontSize=10;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="1254" y="480" width="120" height="140" as="geometry" />
+        </mxCell>
+
+        <!-- Failover link between firewalls -->
+        <mxCell id="fw_failover" value="HA Failover&#xa;(Stateful)" style="edgeStyle=elbowEdgeStyle;html=1;strokeColor=#b85450;strokeWidth=2;dashed=1;fontSize=9;fontColor=#b85450;fontStyle=1;endArrow=none;startArrow=none;" edge="1" source="fw1" target="fw2" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="340" y="730" />
+              <mxPoint x="827" y="730" />
+              <mxPoint x="1314" y="730" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             CORE SWITCH — WS-C3850-48P
+        ══════════════════════════════════════════════════════════ -->
+        <mxCell id="core_sw" value="&lt;b&gt;CORE-SW-01&lt;/b&gt;&#xa;Cisco WS-C3850-48P&#xa;IOS-XE 16.12.5&#xa;172.28.0.10 | :1161&#xa;192.168.1.10&#xa;48 PoE ports | Stack x2&#xa;CDP: ROUTER-01 + ACCESS-SW-01" style="shape=mxgraph.cisco.switches.catalyst_702x_702x_series;sketch=0;html=1;pointerEvents=1;dashed=0;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;align=center;outlineConnect=0;fontSize=10;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="520" y="480" width="160" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             DIST SWITCH — WS-C4500X-16
+        ══════════════════════════════════════════════════════════ -->
+        <mxCell id="dist_sw" value="&lt;b&gt;DIST-SW-01&lt;/b&gt;&#xa;Cisco WS-C4500X-16&#xa;IOS-XE 03.10.03.E&#xa;172.28.0.12 | :1163&#xa;192.168.1.12&#xa;16x 10GE ports&#xa;CDP: ROUTER-01 + ROUTER-02" style="shape=mxgraph.cisco.switches.catalyst_702x_702x_series;sketch=0;html=1;pointerEvents=1;dashed=0;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;align=center;outlineConnect=0;fontSize=10;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="980" y="480" width="160" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             ACCESS SWITCH — WS-C2960X-48FPD-L
+        ══════════════════════════════════════════════════════════ -->
+        <mxCell id="access_sw" value="&lt;b&gt;ACCESS-SW-01&lt;/b&gt;&#xa;Cisco WS-C2960X-48FPD-L&#xa;IOS 15.2(7)E4&#xa;172.28.0.11 | :1162&#xa;192.168.1.11&#xa;48 PoE+ ports&#xa;CDP: CORE-SW-01" style="shape=mxgraph.cisco.switches.workgroup_switch;sketch=0;html=1;pointerEvents=1;dashed=0;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;align=center;outlineConnect=0;fontSize=10;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="560" y="720" width="160" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             COLLECTOR (external NMS)
+        ══════════════════════════════════════════════════════════ -->
+        <mxCell id="collector" value="&lt;b&gt;NMS Collector&lt;/b&gt;&#xa;COLLECTOR_HOST (.env)&#xa;NetFlow :2055 (UDP)&#xa;Syslog :514 (UDP)&#xa;SNMP polls :1161–:1167" style="shape=mxgraph.cisco.servers.standard_server;sketch=0;html=1;pointerEvents=1;dashed=0;fillColor=#fff2cc;strokeColor=#d6b656;strokeWidth=2;verticalLabelPosition=bottom;verticalAlign=top;align=center;outlineConnect=0;fontSize=10;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="480" width="100" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             PHYSICAL LINKS (Network Topology)
+        ══════════════════════════════════════════════════════════ -->
+
+        <!-- Internet → Router1 WAN -->
+        <mxCell id="e_inet_r1" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6c8ebf;strokeWidth=2;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="internet" target="router1" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Internet → Router2 WAN -->
+        <mxCell id="e_inet_r2" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6c8ebf;strokeWidth=2;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="internet" target="router2" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Router1 GE0/0/0 → Core-SW-01 Gi1/0/49 -->
+        <mxCell id="e_r1_core" value="GE0/0/0 ↔ Gi1/0/49&#xa;OSPF + CDP" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;fontColor=#82b366;fontSize=9;fontStyle=1;" edge="1" source="router1" target="core_sw" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Router1 GE0/0/1 → Dist-SW-01 Gi1/0/15 -->
+        <mxCell id="e_r1_dist" value="GE0/0/1 ↔ Gi1/0/15&#xa;OSPF + CDP" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;fontColor=#82b366;fontSize=9;fontStyle=1;" edge="1" source="router1" target="dist_sw" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Router2 GE0/0/0 → Dist-SW-01 Gi1/0/16 -->
+        <mxCell id="e_r2_dist" value="GE0/0/0 ↔ Gi1/0/16&#xa;OSPF + CDP" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;fontColor=#82b366;fontSize=9;fontStyle=1;" edge="1" source="router2" target="dist_sw" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Core-SW-01 Gi1/0/50 → Access-SW-01 Gi1/0/49 -->
+        <mxCell id="e_core_access" value="Gi1/0/50 ↔ Gi1/0/49&#xa;CDP" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;fontColor=#82b366;fontSize=9;fontStyle=1;" edge="1" source="core_sw" target="access_sw" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             COLLECTOR TELEMETRY LINKS (dashed)
+        ══════════════════════════════════════════════════════════ -->
+
+        <!-- All devices → Collector (NetFlow + Syslog) -->
+        <mxCell id="e_r1_col" value="NetFlow v9 (tmpl 258)&#xa;Syslog LOCAL6" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;strokeWidth=1;dashed=1;fontColor=#d6b656;fontSize=8;" edge="1" source="router1" target="collector" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_r2_col" value="NetFlow v9 + MPLS&#xa;Syslog LOCAL6" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;strokeWidth=1;dashed=1;fontColor=#d6b656;fontSize=8;" edge="1" source="router2" target="collector" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_fw1_col" value="NetFlow v9 (FW_EVENT)&#xa;Syslog LOCAL4" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;strokeWidth=1;dashed=1;fontColor=#d6b656;fontSize=8;" edge="1" source="fw1" target="collector" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_fw2_col" value="NetFlow v9 (FW_EVENT)&#xa;Syslog LOCAL4" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;strokeWidth=1;dashed=1;fontColor=#d6b656;fontSize=8;" edge="1" source="fw2" target="collector" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_core_col" value="NetFlow v9 (tmpl 256)&#xa;Syslog LOCAL7" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;strokeWidth=1;dashed=1;fontColor=#d6b656;fontSize=8;" edge="1" source="core_sw" target="collector" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dist_col" value="NetFlow v9 (tmpl 256)&#xa;Syslog LOCAL7" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;strokeWidth=1;dashed=1;fontColor=#d6b656;fontSize=8;" edge="1" source="dist_sw" target="collector" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_access_col" value="NetFlow v9 (tmpl 256)&#xa;Syslog LOCAL7" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;strokeWidth=1;dashed=1;fontColor=#d6b656;fontSize=8;" edge="1" source="access_sw" target="collector" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             DOCKER CONTAINER GROUPS (background rectangles)
+        ══════════════════════════════════════════════════════════ -->
+
+        <!-- Router containers group -->
+        <mxCell id="grp_routers" value="Router Simulators (6 containers)" style="swimlane;startSize=25;fillColor=#dae8fc22;strokeColor=#6c8ebf;strokeWidth=2;fontStyle=1;fontSize=11;fontColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="390" y="230" width="880" height="220" as="geometry" />
+        </mxCell>
+
+        <!-- Switch containers group -->
+        <mxCell id="grp_switches" value="Switch Simulators (9 containers)" style="swimlane;startSize=25;fillColor=#d5e8d422;strokeColor=#82b366;strokeWidth=2;fontStyle=1;fontSize=11;fontColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="490" y="460" width="680" height="400" as="geometry" />
+        </mxCell>
+
+        <!-- Firewall containers group -->
+        <mxCell id="grp_firewalls" value="Firewall Simulators (6 containers)" style="swimlane;startSize=25;fillColor=#f8cecc22;strokeColor=#b85450;strokeWidth=2;fontStyle=1;fontSize=11;fontColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="230" y="460" width="220" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="grp_firewalls2" value="" style="swimlane;startSize=25;fillColor=#f8cecc22;strokeColor=#b85450;strokeWidth=2;fontStyle=1;fontSize=11;fontColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="460" width="220" height="300" as="geometry" />
+        </mxCell>
+
+        <!-- ══════════════════════════════════════════════════════════
+             LEGEND
+        ══════════════════════════════════════════════════════════ -->
+        <mxCell id="legend_bg" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="30" y="800" width="350" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_title" value="Legend" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="45" y="810" width="100" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="leg1" value="─── Physical link (CDP/OSPF neighbour)" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="45" y="840" width="320" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="leg2" value="─ ─ Telemetry (NetFlow :2055 + Syslog :514)" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="45" y="865" width="320" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="leg3" value="─ ─ HA Failover link" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="45" y="890" width="320" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="leg4" value="─── Router-to-Router P2P (iBGP, OSPF)" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="45" y="915" width="320" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="leg5" value="SNMP v2c community=public  |  Docker bridge 172.28.0.0/24" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=9;fontColor=#555555;fontStyle=2;" vertex="1" parent="1">
+          <mxGeometry x="45" y="950" width="320" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="leg6" value="NetFlow templates: 256=Switch  257=Firewall  258=Router" style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=9;fontColor=#555555;fontStyle=2;" vertex="1" parent="1">
+          <mxGeometry x="45" y="972" width="320" height="20" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- ════════════════════════════════════════════════════
+       PAGE 2 — Docker Container Architecture
+  ════════════════════════════════════════════════════ -->
+  <diagram id="docker-containers" name="Docker Container Architecture">
+    <mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="pg2_title" value="Docker Container Architecture — 21 Containers" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=20;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="327" y="20" width="1000" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- Docker network background -->
+        <mxCell id="docker_net" value="snmp-net  172.28.0.0/24  (Docker bridge)" style="swimlane;startSize=30;fillColor=#f0f0ff;strokeColor=#9999cc;strokeWidth=3;fontStyle=1;fontSize=14;fontColor=#333399;" vertex="1" parent="1">
+          <mxGeometry x="30" y="70" width="1600" height="1030" as="geometry" />
+        </mxCell>
+
+        <!-- ── Switch group ── -->
+        <mxCell id="sw_grp" value="Switch Simulators" style="swimlane;startSize=25;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="docker_net">
+          <mxGeometry x="20" y="50" width="480" height="420" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_sw1" value="cisco-switch-1&#xa;WS-C3850-48P&#xa;SNMP :1161/udp&#xa;172.28.0.10" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" vertex="1" parent="sw_grp">
+          <mxGeometry x="20" y="40" width="130" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c_sw2" value="cisco-switch-2&#xa;WS-C2960X&#xa;SNMP :1162/udp&#xa;172.28.0.11" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" vertex="1" parent="sw_grp">
+          <mxGeometry x="170" y="40" width="130" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c_sw3" value="cisco-switch-3&#xa;WS-C4500X-16&#xa;SNMP :1163/udp&#xa;172.28.0.12" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" vertex="1" parent="sw_grp">
+          <mxGeometry x="320" y="40" width="130" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c_nf_sw1" value="netflow-switch-1&#xa;NetFlow v9 tmpl 256&#xa;172.28.0.13" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="sw_grp">
+          <mxGeometry x="20" y="150" width="130" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c_nf_sw2" value="netflow-switch-2&#xa;NetFlow v9 tmpl 256&#xa;172.28.0.14" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="sw_grp">
+          <mxGeometry x="170" y="150" width="130" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c_nf_sw3" value="netflow-switch-3&#xa;NetFlow v9 tmpl 256&#xa;172.28.0.15" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="sw_grp">
+          <mxGeometry x="320" y="150" width="130" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c_sl_sw1" value="syslog-switch-1&#xa;Syslog LOCAL7&#xa;172.28.0.16" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="sw_grp">
+          <mxGeometry x="20" y="250" width="130" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c_sl_sw2" value="syslog-switch-2&#xa;Syslog LOCAL7&#xa;172.28.0.17" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="sw_grp">
+          <mxGeometry x="170" y="250" width="130" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c_sl_sw3" value="syslog-switch-3&#xa;Syslog LOCAL7&#xa;172.28.0.18" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="sw_grp">
+          <mxGeometry x="320" y="250" width="130" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="sw_proto_note" value="SNMP port range: 1161–1163  |  NetFlow template: 256  |  Syslog facility: LOCAL7(23)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=9;fontColor=#555;fontStyle=2;" vertex="1" parent="sw_grp">
+          <mxGeometry x="10" y="340" width="460" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- ── Firewall group ── -->
+        <mxCell id="fw_grp" value="Firewall Simulators" style="swimlane;startSize=25;fillColor=#f8cecc;strokeColor=#b85450;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="docker_net">
+          <mxGeometry x="20" y="510" width="480" height="420" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_fw1" value="cisco-firewall-1&#xa;ASA 5525-X (Active)&#xa;SNMP :1164/udp&#xa;172.28.0.19" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;" vertex="1" parent="fw_grp">
+          <mxGeometry x="20" y="40" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c_fw2" value="cisco-firewall-2&#xa;ASA 5545-X (Standby)&#xa;SNMP :1165/udp&#xa;172.28.0.20" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;" vertex="1" parent="fw_grp">
+          <mxGeometry x="250" y="40" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c_nf_fw1" value="netflow-firewall-1&#xa;NetFlow v9 tmpl 257&#xa;FW_EVENT field&#xa;172.28.0.21" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="fw_grp">
+          <mxGeometry x="20" y="160" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c_nf_fw2" value="netflow-firewall-2&#xa;NetFlow v9 tmpl 257&#xa;FW_EVENT field&#xa;172.28.0.22" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="fw_grp">
+          <mxGeometry x="250" y="160" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c_sl_fw1" value="syslog-firewall-1&#xa;ASA Syslog LOCAL4&#xa;Attack bursts&#xa;172.28.0.23" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="fw_grp">
+          <mxGeometry x="20" y="280" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c_sl_fw2" value="syslog-firewall-2&#xa;ASA Syslog LOCAL4&#xa;Attack bursts&#xa;172.28.0.24" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="fw_grp">
+          <mxGeometry x="250" y="280" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="fw_proto_note" value="SNMP port range: 1164–1165  |  NetFlow template: 257 (FW_EVENT)  |  Syslog facility: LOCAL4(20)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=9;fontColor=#555;fontStyle=2;" vertex="1" parent="fw_grp">
+          <mxGeometry x="10" y="370" width="460" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- ── Router group ── -->
+        <mxCell id="rt_grp" value="Router Simulators" style="swimlane;startSize=25;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="docker_net">
+          <mxGeometry x="560" y="50" width="480" height="420" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_rt1" value="cisco-router-1&#xa;ISR4451-X/K9&#xa;SNMP :1166/udp&#xa;172.28.0.25" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;" vertex="1" parent="rt_grp">
+          <mxGeometry x="20" y="40" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c_rt2" value="cisco-router-2&#xa;ISR4331/K9 (MPLS)&#xa;SNMP :1167/udp&#xa;172.28.0.26" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;" vertex="1" parent="rt_grp">
+          <mxGeometry x="250" y="40" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c_nf_rt1" value="netflow-router-1&#xa;NetFlow v9 tmpl 258&#xa;OUT_BYTES/PKTS&#xa;172.28.0.27" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="rt_grp">
+          <mxGeometry x="20" y="160" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c_nf_rt2" value="netflow-router-2&#xa;NetFlow v9 tmpl 258&#xa;MPLS flows&#xa;172.28.0.28" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="rt_grp">
+          <mxGeometry x="250" y="160" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c_sl_rt1" value="syslog-router-1&#xa;IOS-XE Syslog LOCAL6&#xa;OSPF/BGP events&#xa;172.28.0.29" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="rt_grp">
+          <mxGeometry x="20" y="280" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c_sl_rt2" value="syslog-router-2&#xa;IOS-XE Syslog LOCAL6&#xa;MPLS/LDP events&#xa;172.28.0.30" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="rt_grp">
+          <mxGeometry x="250" y="280" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="rt_proto_note" value="SNMP port range: 1166–1167  |  NetFlow template: 258 (OUT_BYTES)  |  Syslog facility: LOCAL6(22)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=9;fontColor=#555;fontStyle=2;" vertex="1" parent="rt_grp">
+          <mxGeometry x="10" y="370" width="460" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- ── External Collector ── -->
+        <mxCell id="ext_col" value="External NMS / Collector&#xa;COLLECTOR_HOST (from .env)&#xa;NetFlow UDP :2055&#xa;Syslog UDP :514&#xa;SNMP polling :1161–:1167" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;strokeWidth=3;fontSize=11;fontStyle=1;" vertex="1" parent="docker_net">
+          <mxGeometry x="1100" y="430" width="460" height="150" as="geometry" />
+        </mxCell>
+
+        <!-- Telemetry arrows to collector -->
+        <mxCell id="tel1" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;strokeWidth=2;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.3;" edge="1" source="sw_grp" target="ext_col" parent="docker_net">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tel2" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;strokeWidth=2;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" source="fw_grp" target="ext_col" parent="docker_net">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tel3" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;strokeWidth=2;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.7;" edge="1" source="rt_grp" target="ext_col" parent="docker_net">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

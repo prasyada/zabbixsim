@@ -1,0 +1,15 @@
+FROM python:3.11-slim
+
+LABEL maintainer="netops@company.com"
+LABEL description="FortiGate NetFlow v9 Simulator"
+
+RUN useradd -r -s /bin/false netflow
+
+WORKDIR /app
+COPY netflow_simulator.py .
+
+RUN chown -R netflow:netflow /app
+
+USER netflow
+
+CMD ["python", "-u", "/app/netflow_simulator.py"]

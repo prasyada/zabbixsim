@@ -1,0 +1,12 @@
+FROM python:3.11-slim
+
+LABEL maintainer="network-devices-simulator"
+LABEL description="F5 BIG-IP LTM Syslog Simulator"
+
+WORKDIR /app
+COPY syslog_simulator.py .
+
+RUN groupadd -r syslogd && useradd -r -g syslogd syslogd
+USER syslogd
+
+CMD ["python", "-u", "syslog_simulator.py"]

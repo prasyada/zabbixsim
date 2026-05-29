@@ -1,0 +1,2 @@
+# Keep only snmpsim pinned; let pip resolve its compatible pysnmp stack.
+snmpsim==1.2.1
